@@ -19,6 +19,7 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 - Script (tools/generate-dev-cert.sh) to generate and trust a self-signed localhost TLS certificate
 - Unhandled exceptions are now caught, logged with method/path, and returned as a JSON error body
 - Admin CLI subcommands (add, delete, list) to manage authorised SSH keys on Credfeto.Keys.Server #50
+- Tests pinning exact-match host lookup, and README steps for renaming a host (#60)
 ### Fixed
 - Corrected broken anchor in github-workflows.instructions.md (#visual-indicators -> #output-helpers)
 - open_port_for_private_networks example no longer runs firewall-cmd --reload; callers reload instead

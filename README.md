@@ -70,6 +70,19 @@ If the key store does not exist, or is not owned by the user running the command
 | `2`  | Usage error, such as a missing `--host` or an unknown option         |
 | `3`  | Key store not owned by the current user, missing, unreadable or bad  |
 
+## Host names
+
+Keys are looked up by the host name exactly as the client sends it. There is no fallback to another name: keys stored under `proxy-01.lan` are not returned for `proxy-01`, `proxy-01.dmz.lan` or `PROXY-01.LAN`, and the other way round. Clients always send their full host name (for example `proxy-01.dmz.lan`), never the short one, because short names are not unique across VLANs. A host name is one or more dot-separated labels of letters, digits and inner hyphens; anything else (an empty name, `..`, `/`, `_`, spaces, or a leading or trailing dot or hyphen) is rejected.
+
+### Renaming a host
+
+Because the lookup is exact, renaming a host (for example into a per-VLAN zone) needs its keys copied to the new name first, or key-server SSH logins to it fail:
+
+1. Add each user's keys under the new full name, with the [admin CLI](#admin-cli): `list --host <old name> --username <user>`, then `add --host <new name> --username <user> --key "<public key line>"` for each key.
+2. Change the host's name, so `AuthorizedKeysCommand` sends the new name.
+3. Check that a key-server login to the host works, keeping a second session open until it does.
+4. Remove the keys stored under the old name (`delete --host <old name> ...`).
+
 ## Changelog
 
 View [changelog](CHANGELOG.md)
