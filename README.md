@@ -83,6 +83,10 @@ Because the lookup is exact, renaming a host (for example into a per-VLAN zone) 
 3. Check that a key-server login to the host works, keeping a second session open until it does.
 4. Remove the keys stored under the old name (`delete --host <old name> ...`).
 
+## Logging
+
+Log levels come from the `Logging:LogLevel` section of `appsettings.json`: `Default` is `Information` and `Microsoft.AspNetCore` is `Warning`, so requests (including the healthcheck `/ping`) are not logged. Override any category from the environment, for example `Logging__LogLevel__Microsoft.AspNetCore=Information` to log requests again, or `Logging__LogLevel__Default=Debug` for debug output. Levels are `Trace`, `Debug`, `Information`, `Warning`, `Error`, `Critical` and `None`.
+
 ## Changelog
 
 View [changelog](CHANGELOG.md)

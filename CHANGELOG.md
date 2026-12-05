@@ -21,6 +21,7 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 - Admin CLI subcommands (add, delete, list) to manage authorised SSH keys on Credfeto.Keys.Server #50
 - Tests pinning exact-match host lookup, and README steps for renaming a host (#60)
 ### Fixed
+- Logging:LogLevel default and category overrides now apply, so /ping no longer logs requests (#63)
 - Corrected broken anchor in github-workflows.instructions.md (#visual-indicators -> #output-helpers)
 - open_port_for_private_networks example no longer runs firewall-cmd --reload; callers reload instead
 - Fix data loss in FileSystemKeyDataStore when the key file is corrupt or unreadable (#16)
