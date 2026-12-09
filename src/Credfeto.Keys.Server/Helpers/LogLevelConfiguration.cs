@@ -25,11 +25,7 @@ public static class LogLevelConfiguration
                 continue;
             }
 
-            result = string.Equals(
-                a: section.Key,
-                b: DEFAULT_CATEGORY,
-                comparisonType: StringComparison.OrdinalIgnoreCase
-            )
+            result = StringComparer.OrdinalIgnoreCase.Equals(x: section.Key, y: DEFAULT_CATEGORY)
                 ? result.MinimumLevel.Is(level)
                 : result.MinimumLevel.Override(source: section.Key, minimumLevel: level);
         }
