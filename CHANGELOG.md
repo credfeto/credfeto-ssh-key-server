@@ -40,8 +40,8 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 - Migrated to .NET 11 (net11.0) with distroless runtime-deps:11.0-azurelinux3.0 image pinned by digest
 - Endpoint loggers are now created once at startup and injected as keyed singletons
 - Updated to .NET 11 rc.3 SDK and enabled runtime-async
-- SDK - Updated DotNet SDK to 11.0.100
 - Docker runtime image moved to resolute chiseled-extra; docker build runs a --self-test (#48)
+- SDK - Updated DotNet SDK to 11.0.101
 ### Deprecated
 ### Removed
 ### Deployment Changes
