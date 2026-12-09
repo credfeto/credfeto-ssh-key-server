@@ -42,7 +42,7 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 - Updated to .NET 11 rc.3 SDK and enabled runtime-async
 - SDK - Updated DotNet SDK to 11.0.100
 - Docker runtime image moved to resolute chiseled-extra; docker build runs a --self-test (#48)
-- TBD - to be finalized after review
+- Build - Keys.Server targets linux-x64 only so restore skips other platforms' runtime packs (#61)
 ### Deprecated
 ### Removed
 ### Deployment Changes

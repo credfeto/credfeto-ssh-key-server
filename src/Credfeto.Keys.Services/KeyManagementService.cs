@@ -514,9 +514,7 @@ public sealed partial class KeyManagementService : IKeyManagementService
 
     private static bool IsValidKeyType(string keyType)
     {
-        return ValidKeyTypes.Any(valid =>
-            string.Equals(a: keyType, b: valid, comparisonType: StringComparison.Ordinal)
-        );
+        return ValidKeyTypes.Any(valid => StringComparer.Ordinal.Equals(x: keyType, y: valid));
     }
 
     private static bool IsValidHostAndUser(string host, string user)

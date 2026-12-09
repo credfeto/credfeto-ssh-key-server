@@ -137,9 +137,9 @@ public sealed class ChallengeService : IChallengeService
         }
 
         if (
-            !string.Equals(a: parts[0], b: expectedOp, comparisonType: StringComparison.Ordinal)
-            || !string.Equals(a: parts[1], b: host, comparisonType: StringComparison.Ordinal)
-            || !string.Equals(a: parts[2], b: user, comparisonType: StringComparison.Ordinal)
+            !StringComparer.Ordinal.Equals(x: parts[0], y: expectedOp)
+            || !StringComparer.Ordinal.Equals(x: parts[1], y: host)
+            || !StringComparer.Ordinal.Equals(x: parts[2], y: user)
         )
         {
             this._logger.ChallengeVerificationFailed(
