@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Buffers.Binary;
 using System.IO;
 using System.Security.Cryptography;
@@ -80,14 +80,14 @@ public static class SshSigVerifier
         string hashAlgo = SshWireReader.ReadUtf8String(data, ref pos);
         byte[] innerSigBytes = SshWireReader.ReadStringBytes(data, ref pos);
 
-        if (!string.Equals(a: ns, b: expectedNamespace, comparisonType: StringComparison.Ordinal))
+        if (!StringComparer.Ordinal.Equals(x: ns, y: expectedNamespace))
         {
             return SshSigVerificationResult.NamespaceMismatch;
         }
 
         if (
-            !string.Equals(a: hashAlgo, b: "sha256", comparisonType: StringComparison.Ordinal)
-            && !string.Equals(a: hashAlgo, b: "sha512", comparisonType: StringComparison.Ordinal)
+            !StringComparer.Ordinal.Equals(x: hashAlgo, y: "sha256")
+            && !StringComparer.Ordinal.Equals(x: hashAlgo, y: "sha512")
         )
         {
             return SshSigVerificationResult.UnsupportedHashAlgorithm;
@@ -117,7 +117,7 @@ public static class SshSigVerifier
         ReadOnlySpan<byte> pkSpan = pubKeyBytes;
         string sigKeyType = SshWireReader.ReadUtf8String(pkSpan, ref pkPos);
 
-        if (!string.Equals(a: sigKeyType, b: expectedKeyType, comparisonType: StringComparison.Ordinal))
+        if (!StringComparer.Ordinal.Equals(x: sigKeyType, y: expectedKeyType))
         {
             return SshSigVerificationResult.PublicKeyMismatch;
         }
@@ -138,7 +138,7 @@ public static class SshSigVerifier
         ReadOnlySpan<byte> expectedSpan = expectedKeyWireBytes;
         string expectedWireKeyType = SshWireReader.ReadUtf8String(expectedSpan, ref expectedPos);
 
-        if (!string.Equals(a: expectedWireKeyType, b: expectedKeyType, comparisonType: StringComparison.Ordinal))
+        if (!StringComparer.Ordinal.Equals(x: expectedWireKeyType, y: expectedKeyType))
         {
             return SshSigVerificationResult.PublicKeyMismatch;
         }
@@ -174,7 +174,7 @@ public static class SshSigVerifier
         ReadOnlySpan<byte> sigSpan = innerSigBytes;
         string sigType = SshWireReader.ReadUtf8String(sigSpan, ref pos);
 
-        if (!string.Equals(a: sigType, b: "ssh-ed25519", comparisonType: StringComparison.Ordinal))
+        if (!StringComparer.Ordinal.Equals(x: sigType, y: "ssh-ed25519"))
         {
             return SshSigVerificationResult.InvalidFormat;
         }
@@ -206,7 +206,7 @@ public static class SshSigVerifier
         ReadOnlySpan<byte> sigSpan = innerSigBytes;
         string sigType = SshWireReader.ReadUtf8String(sigSpan, ref pos);
 
-        if (!string.Equals(a: sigType, b: "sk-ssh-ed25519@openssh.com", comparisonType: StringComparison.Ordinal))
+        if (!StringComparer.Ordinal.Equals(x: sigType, y: "sk-ssh-ed25519@openssh.com"))
         {
             return SshSigVerificationResult.InvalidFormat;
         }
