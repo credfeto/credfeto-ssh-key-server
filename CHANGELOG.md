@@ -10,7 +10,8 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 
 ## [Unreleased]
 ### Security
-- Removed private key (server.pfx) from repository — cert path and passphrase are now configurable
+- Docker - move the runtime image to distroless cc-debian13 pinned by digest - #69
+- Removed private key (server.pfx) from repository - cert path and passphrase are now configurable
 - Challenge token signatures are now only accepted in canonical unpadded base64url form
 ### Added
 - SSH key server with file system storage for per-host/user authorized public key management

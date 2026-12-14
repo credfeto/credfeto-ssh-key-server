@@ -1,10 +1,16 @@
-FROM mcr.microsoft.com/dotnet/runtime-deps:11.0-resolute-chiseled-extra@sha256:f1d332168cb99b8c15449961c44b9336f76784ac6410cc19f772757f25f64f6d
+FROM gcr.io/distroless/cc-debian13@sha256:d3060f1f46d2e4b2e11b5dfc1244df4402ec9f3e3cc2ecca5eae6bd1ee76890a
+
+# distroless cc ships no ICU libraries
+ENV DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=true
 
 WORKDIR /usr/src/app
 
 # Bundle App and basic config
 COPY Credfeto.Keys.Server .
 COPY appsettings.json .
+
+# Keep the uid/gid used by earlier images so the existing key store volume stays writable
+USER 1654:1654
 
 # Fail the build if the binary cannot load its native dependencies on this base image
 RUN [ "/usr/src/app/Credfeto.Keys.Server", "--self-test" ]
