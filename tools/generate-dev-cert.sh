@@ -75,10 +75,10 @@ success "Certificate written to: ${OUT}"
 if [ -f /etc/arch-release ]; then
     info "Trusting certificate on Arch Linux..."
     if command -v trust > /dev/null 2>&1; then
-        trust anchor --store "${WORK_DIR}/cert.pem" || die "Failed to trust certificate — try running with sudo"
+        trust anchor --store "${WORK_DIR}/cert.pem" || die "Failed to trust certificate: try running with sudo"
         success "Certificate trusted on Arch Linux"
     else
-        info "p11-kit not found — install p11-kit or trust the certificate manually"
+        info "p11-kit not found: install p11-kit or trust the certificate manually"
     fi
 elif [ -f /etc/debian_version ]; then
     info "Trusting certificate on Debian/Ubuntu..."
@@ -86,7 +86,7 @@ elif [ -f /etc/debian_version ]; then
     sudo update-ca-certificates || die "Failed to update CA certificates"
     success "Certificate trusted on Debian/Ubuntu"
 else
-    info "Automatic trust not supported on this OS — trust the certificate manually"
+    info "Automatic trust not supported on this OS: trust the certificate manually"
 fi
 
 success "Done. Add the following to appsettings-local.json to enable HTTPS:"

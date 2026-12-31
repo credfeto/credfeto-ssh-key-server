@@ -4,7 +4,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using Credfeto.Keys.DataStore.Interfaces;
 using Credfeto.Keys.DataStore.Interfaces.Models;
+using Credfeto.Keys.Services.Config;
 using FunFair.Test.Common;
+using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using NSubstitute.Extensions;
@@ -29,6 +31,7 @@ public sealed class KeyManagementServiceHostLookupTests : LoggingTestBase
             store: this._store,
             challengeService: GetSubstitute<IChallengeService>(),
             timeProvider: new FakeTimeProvider(),
+            keyTypeOptions: Options.Create(new KeyTypeOptions()),
             logger: this.GetTypedLogger<KeyManagementService>()
         );
     }

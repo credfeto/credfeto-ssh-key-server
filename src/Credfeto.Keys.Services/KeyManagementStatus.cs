@@ -6,6 +6,7 @@ public enum KeyManagementStatus
     InvalidRequest,
     InvalidChallenge,
     InvalidKey,
+    UnsupportedKeyType,
     InvalidSignature,
     NotFound,
     AlreadyExists,

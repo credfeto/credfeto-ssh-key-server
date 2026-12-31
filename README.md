@@ -43,7 +43,7 @@ Credfeto.Keys.Server delete --host <host> --username <username> --fingerprint SH
 ```
 
 - `--host` and `--username` are always required; there is no default host.
-- `--key` takes a whole public key line, such as the contents of `~/.ssh/id_ed25519.pub`. Only `ssh-ed25519` and `sk-ssh-ed25519@openssh.com` keys are accepted.
+- `--key` takes a whole public key line, such as the contents of `~/.ssh/id_ed25519.pub`. The key types allowed by `KeyTypes:Allowed` are accepted: by default `ssh-mldsa44-ed25519`, `ecdsa-sha2-nistp384`, `ecdsa-sha2-nistp521`, `ssh-ed25519` and `sk-ssh-ed25519@openssh.com`.
 - Adding a key that is already stored changes nothing and still succeeds.
 - `delete --key` matches on the key type and key data only, so the comment does not need to match. Every stored copy of the key is removed.
 - `delete --fingerprint` takes the SHA256 fingerprint printed by `ssh-keygen -lf`.

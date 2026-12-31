@@ -108,12 +108,33 @@ public sealed class AdminCommandRunnerTests : LoggingFolderCleanupTestBase
     [Fact]
     public async Task InvalidKeyFailsAsync()
     {
+        AdminRun run = await this.RunAsync(
+            "add",
+            "--host",
+            HOST,
+            "--username",
+            USER,
+            "--key",
+            "ssh-ed25519 not-base64!"
+        );
+
+        AssertFailed(
+            run: run,
+            expectedExitCode: AdminExitCode.Failed,
+            expectedError: "Invalid key: expected a public key line (<type> <base64> [comment])"
+        );
+    }
+
+    [Fact]
+    public async Task UnsupportedKeyTypeFailsAsync()
+    {
         AdminRun run = await this.RunAsync("add", "--host", HOST, "--username", USER, "--key", "ssh-rsa AAAA");
 
         AssertFailed(
             run: run,
             expectedExitCode: AdminExitCode.Failed,
-            expectedError: "Invalid key: expected an ssh-ed25519 or sk-ssh-ed25519@openssh.com public key line"
+            expectedError: "Unsupported key type: allowed types are ssh-mldsa44-ed25519, ecdsa-sha2-nistp384, "
+                + "ecdsa-sha2-nistp521, ssh-ed25519, sk-ssh-ed25519@openssh.com"
         );
     }
 

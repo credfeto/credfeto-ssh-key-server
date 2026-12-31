@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Credfeto.Keys.Server.Models;
@@ -83,6 +84,9 @@ public static partial class Endpoints
             KeyManagementStatus.Success => Results.Created(uri: (string?)null, value: new AddKeyResponse(result.KeyId)),
             KeyManagementStatus.InvalidChallenge => Results.BadRequest(INVALID_CHALLENGE_MESSAGE),
             KeyManagementStatus.InvalidKey => Results.BadRequest("Invalid SSH public key format."),
+            KeyManagementStatus.UnsupportedKeyType => Results.BadRequest(
+                UnsupportedKeyTypeMessage(keyManagementService.AllowedKeyTypes)
+            ),
             KeyManagementStatus.InvalidSignature => Results.BadRequest(INVALID_SIGNATURE_MESSAGE),
             _ => Results.BadRequest("Invalid host or username."),
         };
@@ -132,6 +136,11 @@ public static partial class Endpoints
             KeyManagementStatus.NotFound => Results.NotFound(),
             _ => Results.BadRequest(),
         };
+    }
+
+    private static string UnsupportedKeyTypeMessage(IReadOnlyList<string> allowedKeyTypes)
+    {
+        return "Unsupported SSH key type; allowed types: " + string.Join(separator: ", ", values: allowedKeyTypes);
     }
 
     private static IResult ToChallengeResult(KeyChallengeResult result)
