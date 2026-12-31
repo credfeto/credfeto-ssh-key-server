@@ -22,6 +22,7 @@ public sealed class KeyTypeOptionsTests : TestBase
         Assert.Equal(
             expected:
             [
+                "ssh-mldsa87-p384",
                 "ssh-mldsa44-ed25519",
                 "ecdsa-sha2-nistp384",
                 "ecdsa-sha2-nistp521",

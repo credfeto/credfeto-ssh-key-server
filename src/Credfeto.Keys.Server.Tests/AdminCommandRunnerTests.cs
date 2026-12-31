@@ -133,8 +133,8 @@ public sealed class AdminCommandRunnerTests : LoggingFolderCleanupTestBase
         AssertFailed(
             run: run,
             expectedExitCode: AdminExitCode.Failed,
-            expectedError: "Unsupported key type: allowed types are ssh-mldsa44-ed25519, ecdsa-sha2-nistp384, "
-                + "ecdsa-sha2-nistp521, ssh-ed25519, sk-ssh-ed25519@openssh.com"
+            expectedError: "Unsupported key type: allowed types are ssh-mldsa87-p384, ssh-mldsa44-ed25519, "
+                + "ecdsa-sha2-nistp384, ecdsa-sha2-nistp521, ssh-ed25519, sk-ssh-ed25519@openssh.com"
         );
     }
 

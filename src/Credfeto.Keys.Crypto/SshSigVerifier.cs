@@ -181,6 +181,11 @@ public static class SshSigVerifier
                 innerSigBytes: innerSigBytes,
                 sighashbuf: sighashbuf
             ),
+            SshKeyTypes.MlDsa87P384 => MlDsaP384SigVerifier.Verify(
+                keyBytes: SshWireReader.ReadStringBytes(pkSpan, ref pkPos),
+                innerSigBytes: innerSigBytes,
+                sighashbuf: sighashbuf
+            ),
             SshKeyTypes.MlDsa44Ed25519 => MlDsaEd25519SigVerifier.Verify(
                 keyBytes: SshWireReader.ReadStringBytes(pkSpan, ref pkPos),
                 innerSigBytes: innerSigBytes,
