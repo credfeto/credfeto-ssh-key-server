@@ -16,7 +16,8 @@ internal static class MlDsaP384SigVerifier
     private const int ML_DSA_87_PUBLIC_KEY_LENGTH = 2592;
     private const int ML_DSA_87_SIGNATURE_LENGTH = 4627;
     private const int P384_FIELD_LENGTH = 48;
-    private const int P384_POINT_LENGTH = 1 + 2 * P384_FIELD_LENGTH;
+    private const int P384_COORDINATES_LENGTH = 2 * P384_FIELD_LENGTH;
+    private const int P384_POINT_LENGTH = 1 + P384_COORDINATES_LENGTH;
 
     private static readonly byte[] CompositePrefix = Encoding.ASCII.GetBytes("CompositeAlgorithmSignatures2025");
     private static readonly byte[] CompositeLabel = Encoding.ASCII.GetBytes("COMPSIG-MLDSA87-ECDSA-P384-SHA512");
@@ -39,12 +40,9 @@ internal static class MlDsaP384SigVerifier
         }
 
         byte[] mPrime = BuildMPrime(sighashbuf);
+        ReadOnlySpan<byte> mlDsaPublicKey = keyBytes.AsSpan(start: 0, length: ML_DSA_87_PUBLIC_KEY_LENGTH);
 
-        bool mlDsaValid = VerifyMlDsa(
-            publicKey: keyBytes.AsSpan(start: 0, length: ML_DSA_87_PUBLIC_KEY_LENGTH),
-            message: mPrime,
-            signature: mlDsaSignature
-        );
+        bool mlDsaValid = VerifyMlDsa(publicKey: mlDsaPublicKey, message: mPrime, signature: mlDsaSignature);
 
         bool ecdsaValid = VerifyEcdsa(point: point, message: mPrime, signature: ecdsaSignature);
 
@@ -110,18 +108,14 @@ internal static class MlDsaP384SigVerifier
             return false;
         }
 
-        byte[] fixedSignature = new byte[2 * P384_FIELD_LENGTH];
+        byte[] fixedSignature = new byte[P384_COORDINATES_LENGTH];
+        Span<byte> rDestination = fixedSignature.AsSpan(start: 0, length: P384_FIELD_LENGTH);
+        Span<byte> sDestination = fixedSignature.AsSpan(start: P384_FIELD_LENGTH, length: P384_FIELD_LENGTH);
 
-        if (
-            !EcdsaSigVerifier.TryWriteFixed(
-                mpint: r,
-                destination: fixedSignature.AsSpan(start: 0, length: P384_FIELD_LENGTH)
-            )
-            || !EcdsaSigVerifier.TryWriteFixed(
-                mpint: s,
-                destination: fixedSignature.AsSpan(start: P384_FIELD_LENGTH, length: P384_FIELD_LENGTH)
-            )
-        )
+        bool rWritten = EcdsaSigVerifier.TryWriteFixed(mpint: r, destination: rDestination);
+        bool sWritten = EcdsaSigVerifier.TryWriteFixed(mpint: s, destination: sDestination);
+
+        if (!rWritten || !sWritten)
         {
             return false;
         }
@@ -179,14 +173,16 @@ internal static class MlDsaP384SigVerifier
     private static byte[] BuildMPrime(byte[] message)
     {
         byte[] hash = SHA512.HashData(message);
-        byte[] mPrime = new byte[CompositePrefix.Length + CompositeLabel.Length + 1 + hash.Length];
+        int contextLengthOffset = CompositePrefix.Length + CompositeLabel.Length;
+        int hashOffset = contextLengthOffset + 1;
+        byte[] mPrime = new byte[hashOffset + hash.Length];
 
         CompositePrefix.CopyTo(mPrime, 0);
         CompositeLabel.CopyTo(mPrime, CompositePrefix.Length);
 
         // uint8 context length: OpenSSH signs with an empty context.
-        mPrime[CompositePrefix.Length + CompositeLabel.Length] = 0;
-        hash.CopyTo(mPrime, CompositePrefix.Length + CompositeLabel.Length + 1);
+        mPrime[contextLengthOffset] = 0;
+        hash.CopyTo(mPrime, hashOffset);
 
         return mPrime;
     }

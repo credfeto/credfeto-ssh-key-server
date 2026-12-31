@@ -181,10 +181,11 @@ public static class SshSigVerifier
                 innerSigBytes: innerSigBytes,
                 sighashbuf: sighashbuf
             ),
-            SshKeyTypes.MlDsa87P384 => MlDsaP384SigVerifier.Verify(
-                keyBytes: SshWireReader.ReadStringBytes(pkSpan, ref pkPos),
+            SshKeyTypes.MlDsa87P384 => VerifyMlDsaP384Sig(
                 innerSigBytes: innerSigBytes,
-                sighashbuf: sighashbuf
+                sighashbuf: sighashbuf,
+                pkSpan: pkSpan,
+                pkPos: pkPos
             ),
             SshKeyTypes.MlDsa44Ed25519 => MlDsaEd25519SigVerifier.Verify(
                 keyBytes: SshWireReader.ReadStringBytes(pkSpan, ref pkPos),
@@ -193,6 +194,18 @@ public static class SshSigVerifier
             ),
             _ => SshSigVerificationResult.UnsupportedKeyType,
         };
+    }
+
+    private static SshSigVerificationResult VerifyMlDsaP384Sig(
+        byte[] innerSigBytes,
+        byte[] sighashbuf,
+        in ReadOnlySpan<byte> pkSpan,
+        int pkPos
+    )
+    {
+        byte[] keyBytes = SshWireReader.ReadStringBytes(pkSpan, ref pkPos);
+
+        return MlDsaP384SigVerifier.Verify(keyBytes: keyBytes, innerSigBytes: innerSigBytes, sighashbuf: sighashbuf);
     }
 
     private static SshSigVerificationResult VerifyEd25519Sig(byte[] innerSigBytes, byte[] sighashbuf, byte[] keyBytes)
