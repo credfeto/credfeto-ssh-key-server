@@ -3,8 +3,6 @@ using System.Buffers.Binary;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
-using Org.BouncyCastle.Crypto.Parameters;
-using Org.BouncyCastle.Crypto.Signers;
 
 namespace Credfeto.Keys.Crypto;
 
@@ -122,13 +120,11 @@ public static class SshSigVerifier
             return SshSigVerificationResult.PublicKeyMismatch;
         }
 
-        byte[] sigKeyBytes = SshWireReader.ReadStringBytes(pkSpan, ref pkPos);
-
         // expectedKeyDataBase64 is the second field of an authorized_keys-style line
         // (e.g. "AAAAC3NzaC1lZDI1NTE5...") which is itself the full SSH wire-format
-        // public key blob (string keytype + string key data) base64-encoded, not just
-        // the raw key point — it must be parsed the same way as the signature's own
-        // embedded public key before comparing, or every key legitimately mismatches.
+        // public key blob, base64-encoded. The signature's embedded public key must be
+        // the very same blob: comparing the whole blob covers every field of every key
+        // type (an ECDSA key's curve and point, a security key's application).
         if (!Base64KeyData.TryDecode(expectedKeyDataBase64, bytes: out byte[]? expectedKeyWireBytes))
         {
             return SshSigVerificationResult.InvalidFormat;
@@ -143,26 +139,52 @@ public static class SshSigVerifier
             return SshSigVerificationResult.PublicKeyMismatch;
         }
 
-        byte[] expectedKeyBytes = SshWireReader.ReadStringBytes(expectedSpan, ref expectedPos);
-
-        if (!sigKeyBytes.AsSpan().SequenceEqual(expectedKeyBytes))
+        if (!pkSpan.SequenceEqual(expectedSpan))
         {
             return SshSigVerificationResult.PublicKeyMismatch;
         }
 
+        return VerifyByKeyType(
+            sigKeyType: sigKeyType,
+            pkSpan: pkSpan,
+            pkPos: pkPos,
+            innerSigBytes: innerSigBytes,
+            sighashbuf: sighashbuf
+        );
+    }
+
+    private static SshSigVerificationResult VerifyByKeyType(
+        string sigKeyType,
+        in ReadOnlySpan<byte> pkSpan,
+        int pkPos,
+        byte[] innerSigBytes,
+        byte[] sighashbuf
+    )
+    {
         return sigKeyType switch
         {
-            "ssh-ed25519" => VerifyEd25519Sig(
+            SshKeyTypes.Ed25519 => VerifyEd25519Sig(
                 innerSigBytes: innerSigBytes,
                 sighashbuf: sighashbuf,
-                keyBytes: sigKeyBytes
+                keyBytes: SshWireReader.ReadStringBytes(pkSpan, ref pkPos)
             ),
-            "sk-ssh-ed25519@openssh.com" => VerifySkEd25519Sig(
+            SshKeyTypes.SkEd25519 => VerifySkEd25519Sig(
                 innerSigBytes: innerSigBytes,
                 sighashbuf: sighashbuf,
-                keyBytes: sigKeyBytes,
                 pkSpan: pkSpan,
                 pkPos: pkPos
+            ),
+            SshKeyTypes.EcdsaNistP384 or SshKeyTypes.EcdsaNistP521 => EcdsaSigVerifier.Verify(
+                keyType: sigKeyType,
+                pkSpan: pkSpan,
+                pkPos: pkPos,
+                innerSigBytes: innerSigBytes,
+                sighashbuf: sighashbuf
+            ),
+            SshKeyTypes.MlDsa44Ed25519 => MlDsaEd25519SigVerifier.Verify(
+                keyBytes: SshWireReader.ReadStringBytes(pkSpan, ref pkPos),
+                innerSigBytes: innerSigBytes,
+                sighashbuf: sighashbuf
             ),
             _ => SshSigVerificationResult.UnsupportedKeyType,
         };
@@ -174,19 +196,19 @@ public static class SshSigVerifier
         ReadOnlySpan<byte> sigSpan = innerSigBytes;
         string sigType = SshWireReader.ReadUtf8String(sigSpan, ref pos);
 
-        if (!StringComparer.Ordinal.Equals(x: sigType, y: "ssh-ed25519"))
+        if (!StringComparer.Ordinal.Equals(x: sigType, y: SshKeyTypes.Ed25519))
         {
             return SshSigVerificationResult.InvalidFormat;
         }
 
         byte[] rawSig = SshWireReader.ReadStringBytes(sigSpan, ref pos);
 
-        if (rawSig.Length != 64)
+        if (rawSig.Length != Ed25519Verifier.SIGNATURE_LENGTH)
         {
             return SshSigVerificationResult.InvalidFormat;
         }
 
-        return VerifyEd25519(publicKey32: keyBytes, message: sighashbuf, signature64: rawSig)
+        return Ed25519Verifier.Verify(publicKey: keyBytes, message: sighashbuf, signature: rawSig)
             ? SshSigVerificationResult.Valid
             : SshSigVerificationResult.InvalidSignature;
     }
@@ -194,11 +216,12 @@ public static class SshSigVerifier
     private static SshSigVerificationResult VerifySkEd25519Sig(
         byte[] innerSigBytes,
         byte[] sighashbuf,
-        byte[] keyBytes,
         in ReadOnlySpan<byte> pkSpan,
         int pkPos
     )
     {
+        byte[] keyBytes = SshWireReader.ReadStringBytes(pkSpan, ref pkPos);
+
         // Read application from public key (after the key bytes)
         string application = SshWireReader.ReadUtf8String(pkSpan, ref pkPos);
 
@@ -206,7 +229,7 @@ public static class SshSigVerifier
         ReadOnlySpan<byte> sigSpan = innerSigBytes;
         string sigType = SshWireReader.ReadUtf8String(sigSpan, ref pos);
 
-        if (!StringComparer.Ordinal.Equals(x: sigType, y: "sk-ssh-ed25519@openssh.com"))
+        if (!StringComparer.Ordinal.Equals(x: sigType, y: SshKeyTypes.SkEd25519))
         {
             return SshSigVerificationResult.InvalidFormat;
         }
@@ -215,7 +238,7 @@ public static class SshSigVerifier
         byte flags = SshWireReader.ReadByte(sigSpan, ref pos);
         uint counter = SshWireReader.ReadUInt32(sigSpan, ref pos);
 
-        if (rawSig.Length != 64)
+        if (rawSig.Length != Ed25519Verifier.SIGNATURE_LENGTH)
         {
             return SshSigVerificationResult.InvalidFormat;
         }
@@ -228,33 +251,9 @@ public static class SshSigVerifier
         BinaryPrimitives.WriteUInt32BigEndian(authData.AsSpan(start: 33, length: 4), counter);
         clientDataHash.CopyTo(authData, 37);
 
-        return VerifyEd25519(publicKey32: keyBytes, message: authData, signature64: rawSig)
+        return Ed25519Verifier.Verify(publicKey: keyBytes, message: authData, signature: rawSig)
             ? SshSigVerificationResult.Valid
             : SshSigVerificationResult.InvalidSignature;
-    }
-
-    private static bool VerifyEd25519(in ReadOnlySpan<byte> publicKey32, byte[] message, byte[] signature64)
-    {
-        if (publicKey32.Length != 32 || signature64.Length != 64)
-        {
-            return false;
-        }
-
-        try
-        {
-            Ed25519PublicKeyParameters publicKey = new(publicKey32.ToArray(), 0);
-            Ed25519Signer verifier = new();
-            verifier.Init(forSigning: false, publicKey);
-            verifier.BlockUpdate(message, 0, message.Length);
-
-            return verifier.VerifySignature(signature64);
-        }
-        catch (ArgumentException)
-        {
-            // BouncyCastle throws for a 32-byte value that does not decode to a valid
-            // Ed25519 curve point; treat that the same as any other invalid signature.
-            return false;
-        }
     }
 
     private static byte[] BuildSigHashBuf(string ns, string hashAlgo, byte[] messageBytes)

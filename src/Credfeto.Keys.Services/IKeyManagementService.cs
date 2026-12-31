@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -6,6 +7,8 @@ namespace Credfeto.Keys.Services;
 
 public interface IKeyManagementService
 {
+    IReadOnlyList<string> AllowedKeyTypes { get; }
+
     ValueTask<KeyListResult> GetKeysAsync(string host, string user, CancellationToken cancellationToken);
 
     KeyChallengeResult GenerateAddChallenge(string host, string user);

@@ -5,7 +5,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using Credfeto.Keys.DataStore.Interfaces;
 using Credfeto.Keys.DataStore.Interfaces.Models;
+using Credfeto.Keys.Services.Config;
 using FunFair.Test.Common;
+using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using NSubstitute.Extensions;
@@ -39,6 +41,7 @@ public sealed class KeyManagementServiceAdminTests : LoggingTestBase
             store: this._store,
             challengeService: GetSubstitute<IChallengeService>(),
             timeProvider: this._timeProvider,
+            keyTypeOptions: Options.Create(new KeyTypeOptions()),
             logger: this.GetTypedLogger<KeyManagementService>()
         );
     }
@@ -167,7 +170,6 @@ public sealed class KeyManagementServiceAdminTests : LoggingTestBase
     [Theory]
     [InlineData("")]
     [InlineData("ssh-ed25519")]
-    [InlineData("ssh-rsa AAAA")]
     [InlineData("ssh-ed25519 not-base64!")]
     public async Task AddRejectsInvalidKeyAsync(string keyLine)
     {
@@ -179,6 +181,24 @@ public sealed class KeyManagementServiceAdminTests : LoggingTestBase
         );
 
         Assert.Equal(expected: KeyManagementStatus.InvalidKey, actual: result.Status);
+        await this.ReceivedNoStoreReadsAsync();
+        await this.ReceivedNoStoreAddAsync();
+    }
+
+    [Theory]
+    [InlineData("ssh-rsa AAAA")]
+    [InlineData("ssh-dss AAAA")]
+    [InlineData("ssh-mldsa87-nistp384 AAAA")]
+    public async Task AddRejectsUnsupportedKeyTypeAsync(string keyLine)
+    {
+        AdminKeyResult result = await this._keyManagementService.AdminAddKeyAsync(
+            host: HOST,
+            user: USER,
+            keyLine: keyLine,
+            cancellationToken: this.CancellationToken()
+        );
+
+        Assert.Equal(expected: KeyManagementStatus.UnsupportedKeyType, actual: result.Status);
         await this.ReceivedNoStoreReadsAsync();
         await this.ReceivedNoStoreAddAsync();
     }

@@ -126,6 +126,7 @@ public static class AdminCommandRunner
         return await ReportAsync(
             command: command,
             result: result,
+            allowedKeyTypes: keyManagementService.AllowedKeyTypes,
             output: output,
             error: error,
             cancellationToken: cancellationToken
@@ -177,6 +178,7 @@ public static class AdminCommandRunner
     private static async ValueTask<AdminExitCode> ReportAsync(
         AdminCommand command,
         AdminKeyResult result,
+        IReadOnlyList<string> allowedKeyTypes,
         TextWriter output,
         TextWriter error,
         CancellationToken cancellationToken
@@ -205,7 +207,7 @@ public static class AdminCommandRunner
             default:
                 await WriteLineAsync(
                     writer: error,
-                    text: DescribeFailure(command: command, status: result.Status),
+                    text: DescribeFailure(command: command, status: result.Status, allowedKeyTypes: allowedKeyTypes),
                     cancellationToken: cancellationToken
                 );
 
@@ -265,15 +267,20 @@ public static class AdminCommandRunner
         await writer.WriteLineAsync(buffer: text.AsMemory(), cancellationToken: cancellationToken);
     }
 
-    private static string DescribeFailure(AdminCommand command, KeyManagementStatus status)
+    private static string DescribeFailure(
+        AdminCommand command,
+        KeyManagementStatus status,
+        IReadOnlyList<string> allowedKeyTypes
+    )
     {
         return status switch
         {
             KeyManagementStatus.NotFound => $"No matching key for {command.Username} on {command.Host}",
             KeyManagementStatus.InvalidKey when command.Fingerprint is not null =>
                 "Invalid fingerprint: expected SHA256:<base64>, as printed by ssh-keygen -lf",
-            KeyManagementStatus.InvalidKey =>
-                "Invalid key: expected an ssh-ed25519 or sk-ssh-ed25519@openssh.com public key line",
+            KeyManagementStatus.InvalidKey => "Invalid key: expected a public key line (<type> <base64> [comment])",
+            KeyManagementStatus.UnsupportedKeyType => "Unsupported key type: allowed types are "
+                + string.Join(separator: ", ", values: allowedKeyTypes),
             _ => "Invalid host or username",
         };
     }

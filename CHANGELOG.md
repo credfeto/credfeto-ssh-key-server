@@ -21,6 +21,7 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 - Unhandled exceptions are now caught, logged with method/path, and returned as a JSON error body
 - Admin CLI subcommands (add, delete, list) to manage authorised SSH keys on Credfeto.Keys.Server #50
 - Tests pinning exact-match host lookup, and README steps for renaming a host (#60)
+- Accept and verify ssh-mldsa44-ed25519 and ECDSA P-384/P-521 keys, with a key type allow-list - #72
 ### Fixed
 - Logging:LogLevel default and category overrides now apply, so /ping no longer logs requests (#63)
 - Corrected broken anchor in github-workflows.instructions.md (#visual-indicators -> #output-helpers)

@@ -69,7 +69,11 @@ The `-----BEGIN SSH SIGNATURE-----` block printed by `ssh-keygen` is the `signat
 
 `400 Bad Request` if the host/username are invalid, the challenge is invalid or expired, the key format is unsupported, or the signature does not verify.
 
-Supported key types: `ssh-ed25519`, `sk-ssh-ed25519@openssh.com`.
+Supported key types: `ssh-mldsa44-ed25519` (OpenSSH 10.6 and later), `ecdsa-sha2-nistp384`,
+`ecdsa-sha2-nistp521`, `ssh-ed25519` and `sk-ssh-ed25519@openssh.com`, limited by
+`KeyTypes:Allowed` (see [Configuration](configuration.md)). Any other type gets `400 Bad Request`
+with a message naming the allowed types. For `ssh-mldsa44-ed25519` both the ML-DSA-44 and the
+Ed25519 halves of the signature must verify.
 
 ### GET /keys/{host}/{user}/{keyId}/challenge
 

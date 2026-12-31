@@ -166,6 +166,28 @@ public sealed class EndpointsTests : TestBase
     }
 
     [Fact]
+    public async Task AddKeyNamesAllowedTypesWhenKeyTypeUnsupportedAsync()
+    {
+        this._keyManagementService.AllowedKeyTypes.Returns(["ssh-mldsa44-ed25519", "ssh-ed25519"]);
+        MockKeyManagementServiceAsyncResult(
+            keyManagementService: this._keyManagementService,
+            result: AddKeyResult.Failed(KeyManagementStatus.UnsupportedKeyType)
+        );
+
+        EndpointResponse response = await this.SendAsync(
+            method: HttpMethod.Post,
+            path: KEYS_PATH,
+            jsonBody: ADD_KEY_BODY
+        );
+
+        Assert.Equal(expected: HttpStatusCode.BadRequest, actual: response.StatusCode);
+        Assert.Equal(
+            expected: "\"Unsupported SSH key type; allowed types: ssh-mldsa44-ed25519, ssh-ed25519\"",
+            actual: response.Body
+        );
+    }
+
+    [Fact]
     public async Task GetDeleteChallengeReturnsChallengeAsync()
     {
         MockKeyManagementServiceAsyncResult(

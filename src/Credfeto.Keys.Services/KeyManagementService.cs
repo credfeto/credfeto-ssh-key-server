@@ -8,8 +8,10 @@ using System.Threading.Tasks;
 using Credfeto.Keys.Crypto;
 using Credfeto.Keys.DataStore.Interfaces;
 using Credfeto.Keys.DataStore.Interfaces.Models;
+using Credfeto.Keys.Services.Config;
 using Credfeto.Keys.Services.LoggingExtensions;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace Credfeto.Keys.Services;
 
@@ -17,8 +19,6 @@ public sealed partial class KeyManagementService : IKeyManagementService
 {
     private const string FINGERPRINT_PREFIX = "SHA256:";
     private const string INVALID_FINGERPRINT = "(invalid-key-data)";
-
-    private static readonly string[] ValidKeyTypes = ["ssh-ed25519", "sk-ssh-ed25519@openssh.com"];
 
     private readonly IChallengeService _challengeService;
     private readonly ILogger<KeyManagementService> _logger;
@@ -29,13 +29,37 @@ public sealed partial class KeyManagementService : IKeyManagementService
         ISshKeyDataStore store,
         IChallengeService challengeService,
         TimeProvider timeProvider,
+        IOptions<KeyTypeOptions> keyTypeOptions,
         ILogger<KeyManagementService> logger
     )
     {
+        this.AllowedKeyTypes = ResolveAllowedKeyTypes(keyTypeOptions.Value);
         this._store = store;
         this._challengeService = challengeService;
         this._timeProvider = timeProvider;
         this._logger = logger;
+    }
+
+    public IReadOnlyList<string> AllowedKeyTypes { get; }
+
+    public static IReadOnlyList<string> ResolveAllowedKeyTypes(KeyTypeOptions options)
+    {
+        if (options.Allowed is null || options.Allowed.Length == 0)
+        {
+            return SshKeyTypes.Supported;
+        }
+
+        string[] unsupported = [.. options.Allowed.Where(keyType => !SshKeyTypes.IsSupported(keyType))];
+
+        if (unsupported.Length != 0)
+        {
+            throw new ArgumentException(
+                message: $"KeyTypes:Allowed lists unsupported key types: {string.Join(separator: ", ", value: unsupported)}",
+                paramName: nameof(options)
+            );
+        }
+
+        return [.. options.Allowed.Distinct(StringComparer.Ordinal)];
     }
 
     public async ValueTask<KeyListResult> GetKeysAsync(string host, string user, CancellationToken cancellationToken)
@@ -93,16 +117,17 @@ public sealed partial class KeyManagementService : IKeyManagementService
             return AddKeyResult.Failed(KeyManagementStatus.InvalidChallenge);
         }
 
-        if (
-            !TryParseKeyLine(
-                keyLine: key.Trim(),
-                keyType: out string keyType,
-                keyData: out string keyData,
-                comment: out string comment
-            )
-        )
+        KeyManagementStatus parseStatus = this.ParseKeyLine(
+            keyLine: key.Trim(),
+            requireAllowedType: true,
+            keyType: out string keyType,
+            keyData: out string keyData,
+            comment: out string comment
+        );
+
+        if (parseStatus != KeyManagementStatus.Success)
         {
-            return AddKeyResult.Failed(KeyManagementStatus.InvalidKey);
+            return AddKeyResult.Failed(parseStatus);
         }
 
         if (
@@ -260,16 +285,17 @@ public sealed partial class KeyManagementService : IKeyManagementService
             return AdminKeyResult.Failed(KeyManagementStatus.InvalidRequest);
         }
 
-        if (
-            !TryParseKeyLine(
-                keyLine: keyLine.Trim(),
-                keyType: out string keyType,
-                keyData: out string keyData,
-                comment: out string comment
-            )
-        )
+        KeyManagementStatus parseStatus = this.ParseKeyLine(
+            keyLine: keyLine.Trim(),
+            requireAllowedType: true,
+            keyType: out string keyType,
+            keyData: out string keyData,
+            comment: out string comment
+        );
+
+        if (parseStatus != KeyManagementStatus.Success)
         {
-            return AdminKeyResult.Failed(KeyManagementStatus.InvalidKey);
+            return AdminKeyResult.Failed(parseStatus);
         }
 
         IReadOnlyList<SshPublicKey> keys = await this._store.GetKeysAsync(
@@ -312,16 +338,17 @@ public sealed partial class KeyManagementService : IKeyManagementService
             return ValueTask.FromResult(AdminKeyResult.Failed(KeyManagementStatus.InvalidRequest));
         }
 
-        if (
-            !TryParseKeyLine(
-                keyLine: keyLine.Trim(),
-                keyType: out string keyType,
-                keyData: out string keyData,
-                comment: out _
-            )
-        )
+        KeyManagementStatus parseStatus = this.ParseKeyLine(
+            keyLine: keyLine.Trim(),
+            requireAllowedType: false,
+            keyType: out string keyType,
+            keyData: out string keyData,
+            comment: out _
+        );
+
+        if (parseStatus != KeyManagementStatus.Success)
         {
-            return ValueTask.FromResult(AdminKeyResult.Failed(KeyManagementStatus.InvalidKey));
+            return ValueTask.FromResult(AdminKeyResult.Failed(parseStatus));
         }
 
         return this.RemoveMatchingKeysAsync(
@@ -479,7 +506,13 @@ public sealed partial class KeyManagementService : IKeyManagementService
         return sb.ToString();
     }
 
-    private static bool TryParseKeyLine(string keyLine, out string keyType, out string keyData, out string comment)
+    private KeyManagementStatus ParseKeyLine(
+        string keyLine,
+        bool requireAllowedType,
+        out string keyType,
+        out string keyData,
+        out string comment
+    )
     {
         keyType = string.Empty;
         keyData = string.Empty;
@@ -487,34 +520,39 @@ public sealed partial class KeyManagementService : IKeyManagementService
 
         if (string.IsNullOrWhiteSpace(keyLine))
         {
-            return false;
+            return KeyManagementStatus.InvalidKey;
         }
 
         string[] parts = keyLine.Split(separator: ' ', count: 3, options: StringSplitOptions.RemoveEmptyEntries);
 
         if (parts.Length < 2)
         {
-            return false;
+            return KeyManagementStatus.InvalidKey;
         }
 
         string type = parts[0];
         string data = parts[1];
 
-        if (!IsValidKeyType(type) || !Base64KeyData.IsStrictBase64(data))
+        if (!Base64KeyData.IsStrictBase64(data))
         {
-            return false;
+            return KeyManagementStatus.InvalidKey;
+        }
+
+        if (requireAllowedType && !this.IsAllowedKeyType(type))
+        {
+            return KeyManagementStatus.UnsupportedKeyType;
         }
 
         keyType = type;
         keyData = data;
         comment = parts.Length > 2 ? parts[2] : string.Empty;
 
-        return true;
+        return KeyManagementStatus.Success;
     }
 
-    private static bool IsValidKeyType(string keyType)
+    private bool IsAllowedKeyType(string keyType)
     {
-        return ValidKeyTypes.Any(valid => StringComparer.Ordinal.Equals(x: keyType, y: valid));
+        return this.AllowedKeyTypes.Contains(value: keyType, comparer: StringComparer.Ordinal);
     }
 
     private static bool IsValidHostAndUser(string host, string user)

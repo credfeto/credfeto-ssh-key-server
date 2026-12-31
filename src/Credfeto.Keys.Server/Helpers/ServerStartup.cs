@@ -3,9 +3,11 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Security.Cryptography.X509Certificates;
 using System.Threading;
+using Credfeto.Keys.Crypto;
 using Credfeto.Keys.DataStore.FileSystem;
 using Credfeto.Keys.DataStore.FileSystem.Config;
 using Credfeto.Keys.Server.Json;
@@ -86,6 +88,7 @@ public static class ServerStartup
     {
         IConfigurationSection keysSection = builder.Configuration.GetSection("Keys");
         IConfigurationSection challengeSection = builder.Configuration.GetSection("Challenge");
+        IConfigurationSection keyTypesSection = builder.Configuration.GetSection("KeyTypes");
 
         builder
             .Services.Configure<FileSystemKeyStoreOptions>(keysSection)
@@ -103,6 +106,16 @@ public static class ServerStartup
             )
             .ValidateOnStart();
 
+        builder
+            .Services.AddOptions<KeyTypeOptions>()
+            .Bind(keyTypesSection)
+            .Validate(
+                validation: static options => HasOnlySupportedKeyTypes(options),
+                failureMessage: "KeyTypes:Allowed may only list supported key types: "
+                    + string.Join(separator: ", ", values: SshKeyTypes.Supported)
+            )
+            .ValidateOnStart();
+
         return builder;
     }
 
@@ -111,6 +124,11 @@ public static class ServerStartup
         return services.ConfigureHttpJsonOptions(static options =>
             options.SerializerOptions.TypeInfoResolverChain.Insert(index: 0, item: AppJsonContexts.Default)
         );
+    }
+
+    private static bool HasOnlySupportedKeyTypes(KeyTypeOptions options)
+    {
+        return options.Allowed is null || options.Allowed.All(SshKeyTypes.IsSupported);
     }
 
     private static bool IsValidHmacSecret(string? secret)

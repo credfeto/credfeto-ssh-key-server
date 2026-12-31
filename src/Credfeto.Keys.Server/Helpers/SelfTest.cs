@@ -68,6 +68,22 @@ public static class SelfTest
     private static void ExerciseCryptography()
     {
         _ = SHA256.HashData(Encoding.UTF8.GetBytes(SELF_TEST_SWITCH));
+
+        // ssh-mldsa44-ed25519 keys are verified with the platform ML-DSA implementation
+        // (OpenSSL 3.5 or later); fail the image build if the base image cannot provide it.
+        if (!MLDsa.IsSupported)
+        {
+            throw new PlatformNotSupportedException("ML-DSA is not available on this platform");
+        }
+
+        using MLDsa key = MLDsa.GenerateKey(MLDsaAlgorithm.MLDsa44);
+        byte[] data = Encoding.UTF8.GetBytes(SELF_TEST_SWITCH);
+        byte[] signature = key.SignData(data);
+
+        if (!key.VerifyData(data: data, signature: signature))
+        {
+            throw new CryptographicException("ML-DSA self-test signature did not verify");
+        }
     }
 
     private static void ExerciseServices(IServiceProvider services)
