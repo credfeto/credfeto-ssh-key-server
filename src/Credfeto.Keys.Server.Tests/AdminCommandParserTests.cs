@@ -1,3 +1,4 @@
+using System;
 using Credfeto.Keys.Server.Cli;
 using FunFair.Test.Common;
 using Xunit;
@@ -52,6 +53,52 @@ public sealed class AdminCommandParserTests : TestBase
                 Fingerprint: null
             ),
             actual: command
+        );
+    }
+
+    [Fact]
+    public void ListWithFingerprintsFlagIsParsed()
+    {
+        AdminCommand command = AssertParsed(["list", "--fingerprints", "--host", HOST, "--username", USER]);
+
+        Assert.Equal(
+            expected: new AdminCommand(
+                Operation: AdminOperation.List,
+                Host: HOST,
+                Username: USER,
+                Key: null,
+                Fingerprint: null,
+                ShowFingerprints: true
+            ),
+            actual: command
+        );
+    }
+
+    [Fact]
+    public void FingerprintsFlagOnAddIsRejected()
+    {
+        AssertRejected(
+            args: ["add", "--host", HOST, "--username", USER, "--key", KEY, "--fingerprints"],
+            expectedError: "--fingerprints is only valid with list"
+        );
+    }
+
+    [Fact]
+    public void FingerprintsFlagGivenTwiceIsRejected()
+    {
+        AssertRejected(
+            args: ["list", "--host", HOST, "--username", USER, "--fingerprints", "--fingerprints"],
+            expectedError: "Option --fingerprints given more than once"
+        );
+    }
+
+    [Fact]
+    public void UsageDocumentsFingerprintsOption()
+    {
+        Assert.Contains(
+            expectedSubstring: "--fingerprints",
+            actualString: AdminCommandParser.Usage,
+            comparisonType: StringComparison.Ordinal
         );
     }
 

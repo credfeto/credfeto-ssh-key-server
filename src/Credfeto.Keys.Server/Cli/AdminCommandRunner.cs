@@ -48,7 +48,7 @@ public static class AdminCommandRunner
         try
         {
             await using (
-                WebApplication app = ServerStartup.CreateApp(
+                WebApplication app = ServerStartup.CreateAdminApp(
                     args: [],
                     configurationOverrides: BuildConfiguration(configurationOverrides)
                 )
@@ -241,8 +241,30 @@ public static class AdminCommandRunner
                 text: $"No keys for {command.Username} on {command.Host}",
                 cancellationToken: cancellationToken
             ),
-            _ => WriteKeysAsync(prefix: string.Empty, keys: keys, output: output, cancellationToken: cancellationToken),
+            _ when command.ShowFingerprints => WriteKeysAsync(
+                prefix: string.Empty,
+                keys: keys,
+                output: output,
+                cancellationToken: cancellationToken
+            ),
+            _ => WritePublicKeyLinesAsync(keys: keys, output: output, cancellationToken: cancellationToken),
         };
+    }
+
+    private static async ValueTask WritePublicKeyLinesAsync(
+        IReadOnlyList<AdminKeyEntry> keys,
+        TextWriter output,
+        CancellationToken cancellationToken
+    )
+    {
+        foreach (AdminKeyEntry key in keys)
+        {
+            await WriteLineAsync(
+                writer: output,
+                text: $"{key.KeyType} {key.KeyData} {key.Comment}".TrimEnd(),
+                cancellationToken: cancellationToken
+            );
+        }
     }
 
     private static async ValueTask WriteKeysAsync(
