@@ -37,6 +37,7 @@ The server binary also manages keys directly in the key store, without the HTTP 
 
 ```sh
 Credfeto.Keys.Server list --host <host> --username <username>
+Credfeto.Keys.Server list --host <host> --username <username> --fingerprints
 Credfeto.Keys.Server add --host <host> --username <username> --key "<public key line>"
 Credfeto.Keys.Server delete --host <host> --username <username> --key "<public key line>"
 Credfeto.Keys.Server delete --host <host> --username <username> --fingerprint SHA256:<fingerprint>
@@ -48,7 +49,9 @@ Credfeto.Keys.Server delete --host <host> --username <username> --fingerprint SH
 - `delete --key` matches on the key type and key data only, so the comment does not need to match. Every stored copy of the key is removed.
 - `delete --fingerprint` takes the SHA256 fingerprint printed by `ssh-keygen -lf`.
 
-Each key is printed on its own line as `<fingerprint> <type> <comment>`, prefixed with `Added:`, `Deleted:` or `Already present, nothing changed:` for changes. Results go to standard output and errors to standard error. Only public key data is ever printed.
+`list` prints each key as a full OpenSSH public key line, `<type> <base64> <comment>`, the same format as `ssh-key-mgr show` and `authorized_keys`, so the output can be compared directly or passed to `ssh-keygen -lf`. Add `--fingerprints` to print `<fingerprint> <type> <comment>` instead, for use with `delete --fingerprint`.
+
+`add` and `delete` print each key as `<fingerprint> <type> <comment>`, prefixed with `Added:`, `Deleted:` or `Already present, nothing changed:`. Admin commands never print the server's `Listening on ...` startup lines. Results go to standard output and errors to standard error. Only public key data is ever printed.
 
 ### Running it in the container
 
