@@ -7,13 +7,19 @@ using Xunit;
 
 namespace Credfeto.Keys.Crypto.Tests;
 
-// Signatures made by OpenSSH 10.6p2 itself (see OpenSshFixtures), so these tests pin the
+// Signatures made by OpenSSH itself (10.6p2, and 10.7p2 for ssh-mldsa87-p384) (see OpenSshFixtures), so these tests pin the
 // verifier to what real clients send rather than to a re-implementation of the format.
 public sealed class OpenSshSigVerifierTests : TestBase
 {
     private const int ML_DSA_44_SIGNATURE_LENGTH = 2420;
+    private const int ML_DSA_87_SIGNATURE_LENGTH = 4627;
 
     [Theory]
+    [InlineData(
+        OpenSshFixtures.ML_DSA_87_P384_KEY_TYPE,
+        OpenSshFixtures.ML_DSA_87_P384_KEY_DATA,
+        OpenSshFixtures.ML_DSA_87_P384_SIGNATURE
+    )]
     [InlineData(
         OpenSshFixtures.ML_DSA_44_ED25519_KEY_TYPE,
         OpenSshFixtures.ML_DSA_44_ED25519_KEY_DATA,
@@ -42,6 +48,11 @@ public sealed class OpenSshSigVerifierTests : TestBase
     }
 
     [Theory]
+    [InlineData(
+        OpenSshFixtures.ML_DSA_87_P384_KEY_TYPE,
+        OpenSshFixtures.ML_DSA_87_P384_KEY_DATA,
+        OpenSshFixtures.ML_DSA_87_P384_SIGNATURE
+    )]
     [InlineData(
         OpenSshFixtures.ML_DSA_44_ED25519_KEY_TYPE,
         OpenSshFixtures.ML_DSA_44_ED25519_KEY_DATA,
@@ -88,6 +99,58 @@ public sealed class OpenSshSigVerifierTests : TestBase
         );
 
         Assert.Equal(expected: SshSigVerificationResult.InvalidSignature, actual: result);
+    }
+
+    // Offsets into the raw composite signature: the first and last byte of the ML-DSA-87 half,
+    // a byte inside r, then the last byte of s (counted from the end). Either half failing must
+    // reject.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(ML_DSA_87_SIGNATURE_LENGTH - 1)]
+    [InlineData(ML_DSA_87_SIGNATURE_LENGTH + 10)]
+    [InlineData(-1)]
+    public static void TamperedHalfOfTheMlDsaP384SignatureIsRejected(int offset)
+    {
+        string signature = TamperRawSignature(pem: OpenSshFixtures.ML_DSA_87_P384_SIGNATURE, offset: offset);
+
+        SshSigVerificationResult result = Verify(
+            keyType: OpenSshFixtures.ML_DSA_87_P384_KEY_TYPE,
+            keyData: OpenSshFixtures.ML_DSA_87_P384_KEY_DATA,
+            signature: signature,
+            challenge: OpenSshFixtures.CHALLENGE
+        );
+
+        Assert.Equal(expected: SshSigVerificationResult.InvalidSignature, actual: result);
+    }
+
+    [Fact]
+    public void MlDsaP384SignatureFromAnotherKeyIsRejected()
+    {
+        // A valid signature, but made by a different key from the one being added.
+        SshSigVerificationResult result = Verify(
+            keyType: OpenSshFixtures.ML_DSA_87_P384_KEY_TYPE,
+            keyData: OpenSshFixtures.ML_DSA_87_P384_KEY_DATA,
+            signature: OpenSshFixtures.ML_DSA_44_ED25519_SIGNATURE,
+            challenge: OpenSshFixtures.CHALLENGE
+        );
+
+        Assert.Equal(expected: SshSigVerificationResult.PublicKeyMismatch, actual: result);
+    }
+
+    [Fact]
+    public void TamperedClassicalHalfOfTheMlDsaP384PublicKeyIsRejected()
+    {
+        byte[] keyBlob = Convert.FromBase64String(OpenSshFixtures.ML_DSA_87_P384_KEY_DATA);
+        keyBlob[^1] ^= 0x01;
+
+        SshSigVerificationResult result = Verify(
+            keyType: OpenSshFixtures.ML_DSA_87_P384_KEY_TYPE,
+            keyData: Convert.ToBase64String(keyBlob),
+            signature: OpenSshFixtures.ML_DSA_87_P384_SIGNATURE,
+            challenge: OpenSshFixtures.CHALLENGE
+        );
+
+        Assert.Equal(expected: SshSigVerificationResult.PublicKeyMismatch, actual: result);
     }
 
     [Fact]
@@ -163,9 +226,11 @@ public sealed class OpenSshSigVerifierTests : TestBase
 
         pos += 4; // the signature string's own length
         pos = SkipString(blob: blob, pos: pos); // signature type name
+        int rawLength = (int)BinaryPrimitives.ReadUInt32BigEndian(blob.AsSpan(start: pos, length: 4));
         pos += 4; // the raw signature's length
 
-        blob[pos + offset] ^= 0x01;
+        // A negative offset counts back from the end of the raw signature.
+        blob[pos + (offset < 0 ? rawLength + offset : offset)] ^= 0x01;
 
         StringBuilder sb = new();
         sb.Append(lines[0]).Append('\n');

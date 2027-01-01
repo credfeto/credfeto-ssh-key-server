@@ -140,7 +140,7 @@ internal static class EcdsaSigVerifier
 
     // An SSH mpint is big-endian two's complement and carries a leading zero byte when the top
     // bit of a positive value is set; r and s are always positive, so strip zeros and left-pad.
-    private static bool TryWriteFixed(byte[] mpint, in Span<byte> destination)
+    internal static bool TryWriteFixed(byte[] mpint, in Span<byte> destination)
     {
         ReadOnlySpan<byte> value = mpint;
 
