@@ -77,6 +77,24 @@ public static class ServerStartup
             .Build();
     }
 
+    // Admin commands do not listen on anything, so Kestrel is not configured and nothing is written to the console.
+    internal static WebApplication CreateAdminApp(
+        string[] args,
+        IEnumerable<KeyValuePair<string, string?>> configurationOverrides
+    )
+    {
+        string configPath = ApplicationConfigLocator.ConfigurationFilesPath;
+
+        WebApplicationBuilder builder = WebApplication
+            .CreateSlimBuilder(args)
+            .ConfigureSettings(configPath: configPath, configurationOverrides: configurationOverrides)
+            .ConfigureServices();
+
+        ConfigureLogging(logger: builder.Logging, settings: builder.Configuration);
+
+        return builder.Build();
+    }
+
     private static WebApplicationBuilder ConfigureAppHost(this WebApplicationBuilder builder)
     {
         builder.Host.UseWindowsService().UseSystemd();

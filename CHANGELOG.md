@@ -37,7 +37,7 @@ Please ADD ALL Changes to the UNRELEASED SECTION and not a specific release
 - Ed25519 SSH signature verification now correctly implemented using BouncyCastle.Cryptography (#32)
 - Package references fixed for FunFair.BuildCheck after SDK 10.0.401; tests use xunit.v3.aot.mtp-v2
 - Challenge ValidUntil for add/delete now uses Challenge:TtlSeconds instead of a hardcoded 300s (#18)
-- CLI list prints full public key lines and admin commands omit startup output - #71
+- Admin list prints full public key lines (--fingerprints for fingerprints); no Listening lines - #71
 ### Changed
 - die() must output to stderr so error messages are not swallowed by stdout pipelines
 - Corrected docs/api.md to describe the challenge-response authentication flow
