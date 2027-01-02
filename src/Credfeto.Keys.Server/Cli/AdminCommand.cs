@@ -8,5 +8,6 @@ public sealed record AdminCommand(
     string Host,
     string Username,
     string? Key,
-    string? Fingerprint
+    string? Fingerprint,
+    bool ShowFingerprints = false
 );

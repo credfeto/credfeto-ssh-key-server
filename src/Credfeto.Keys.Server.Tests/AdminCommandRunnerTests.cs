@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Threading.Tasks;
 using Credfeto.Keys.Server.Cli;
@@ -34,7 +35,69 @@ public sealed class AdminCommandRunnerTests : LoggingFolderCleanupTestBase
         AdminRun run = await this.RunAsync("add", "--host", HOST, "--username", USER, "--key", KEY_LINE);
 
         AssertSucceeded(run: run, expectedOutput: "Added: " + ENTRY);
-        Assert.Equal(expected: ENTRY, actual: (await this.ListAsync()).Output);
+        Assert.Equal(expected: KEY_LINE, actual: (await this.ListAsync()).Output);
+    }
+
+    [Fact]
+    public async Task ListPrintsFullPublicKeyLineAsync()
+    {
+        await this.AddKeyAsync();
+
+        AdminRun run = await this.ListAsync();
+
+        AssertSucceeded(run: run, expectedOutput: KEY_LINE);
+    }
+
+    [Fact]
+    public async Task ListPrintsNoTrailingSpaceWhenCommentIsEmptyAsync()
+    {
+        await this.AddKeyAsync(keyLine: "ssh-ed25519 " + KEY_DATA);
+
+        AdminRun run = await this.ListAsync();
+
+        AssertSucceeded(run: run, expectedOutput: "ssh-ed25519 " + KEY_DATA);
+    }
+
+    [Fact]
+    public async Task ListWithFingerprintsPrintsFingerprintsAsync()
+    {
+        await this.AddKeyAsync();
+
+        AdminRun run = await this.RunAsync("list", "--host", HOST, "--username", USER, "--fingerprints");
+
+        AssertSucceeded(run: run, expectedOutput: ENTRY);
+    }
+
+    [Fact]
+    [SuppressMessage(
+        category: "FunFair.CodeAnalysis",
+        checkId: "FFS0041",
+        Justification = "The startup lines were written with Console.WriteLine, so the console itself has to be captured"
+    )]
+    public async Task AdminCommandsDoNotPrintServerStartupLinesAsync()
+    {
+        TextWriter original = Console.Out;
+
+        await using (StringWriter console = new())
+        {
+            Console.SetOut(console);
+
+            try
+            {
+                await this.AddKeyAsync();
+                await this.ListAsync();
+            }
+            finally
+            {
+                Console.SetOut(original);
+            }
+
+            Assert.DoesNotContain(
+                expectedSubstring: "Listening on",
+                actualString: console.ToString(),
+                comparisonType: StringComparison.Ordinal
+            );
+        }
     }
 
     [Fact]
@@ -53,7 +116,7 @@ public sealed class AdminCommandRunnerTests : LoggingFolderCleanupTestBase
         );
 
         AssertSucceeded(run: run, expectedOutput: "Already present, nothing changed: " + ENTRY);
-        Assert.Equal(expected: ENTRY, actual: (await this.ListAsync()).Output);
+        Assert.Equal(expected: KEY_LINE, actual: (await this.ListAsync()).Output);
     }
 
     [Fact]
@@ -251,9 +314,9 @@ public sealed class AdminCommandRunnerTests : LoggingFolderCleanupTestBase
         Assert.Equal(expected: expectedError, actual: run.Error);
     }
 
-    private async ValueTask AddKeyAsync()
+    private async ValueTask AddKeyAsync(string keyLine = KEY_LINE)
     {
-        AdminRun run = await this.RunAsync("add", "--host", HOST, "--username", USER, "--key", KEY_LINE);
+        AdminRun run = await this.RunAsync("add", "--host", HOST, "--username", USER, "--key", keyLine);
 
         Assert.Equal(expected: AdminExitCode.Success, actual: run.ExitCode);
     }

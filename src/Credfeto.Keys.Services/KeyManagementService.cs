@@ -433,6 +433,7 @@ public sealed partial class KeyManagementService : IKeyManagementService
             KeyId: key.KeyId,
             Fingerprint: GetFingerprint(key.KeyData),
             KeyType: key.KeyType,
+            KeyData: key.KeyData,
             Comment: key.Comment
         );
     }

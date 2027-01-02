@@ -12,11 +12,14 @@ public static class AdminCommandParser
     private const string KEY_OPTION = "--key";
     private const string FINGERPRINT_OPTION = "--fingerprint";
 
+    private const string FINGERPRINTS_OPTION = "--fingerprints";
+
     private static readonly string[] KnownOptions = [HOST_OPTION, USERNAME_OPTION, KEY_OPTION, FINGERPRINT_OPTION];
 
     public static string Usage { get; } =
         "Usage:\n"
-        + "  Credfeto.Keys.Server list --host <host> --username <username>\n"
+        + "  Credfeto.Keys.Server list --host <host> --username <username> [--fingerprints]\n"
+        + "    (prints each key as an OpenSSH public key line; --fingerprints prints '<fingerprint> <type> <comment>' instead)\n"
         + "  Credfeto.Keys.Server add --host <host> --username <username> --key \"<public key line>\"\n"
         + "  Credfeto.Keys.Server delete --host <host> --username <username> --key \"<public key line>\"\n"
         + "  Credfeto.Keys.Server delete --host <host> --username <username> --fingerprint SHA256:<fingerprint>";
@@ -60,7 +63,23 @@ public static class AdminCommandParser
             return false;
         }
 
-        command = new(Operation: operation, Host: host, Username: username, Key: key, Fingerprint: fingerprint);
+        bool showFingerprints = options.ContainsKey(FINGERPRINTS_OPTION);
+
+        if (showFingerprints && operation != AdminOperation.List)
+        {
+            error = $"{FINGERPRINTS_OPTION} is only valid with list";
+
+            return false;
+        }
+
+        command = new(
+            Operation: operation,
+            Host: host,
+            Username: username,
+            Key: key,
+            Fingerprint: fingerprint,
+            ShowFingerprints: showFingerprints
+        );
 
         return true;
     }
@@ -96,9 +115,25 @@ public static class AdminCommandParser
     {
         options = [with(StringComparer.Ordinal)];
 
-        for (int index = 1; index < args.Count; index += 2)
+        int index = 1;
+
+        while (index < args.Count)
         {
             string name = args[index];
+
+            if (StringComparer.Ordinal.Equals(x: name, y: FINGERPRINTS_OPTION))
+            {
+                if (!options.TryAdd(key: name, value: bool.TrueString))
+                {
+                    error = $"Option {name} given more than once";
+
+                    return false;
+                }
+
+                index++;
+
+                continue;
+            }
 
             if (!KnownOptions.Contains(value: name, comparer: StringComparer.Ordinal))
             {
@@ -120,6 +155,8 @@ public static class AdminCommandParser
 
                 return false;
             }
+
+            index += 2;
         }
 
         error = null;

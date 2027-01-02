@@ -60,7 +60,13 @@ public sealed class KeyManagementServiceAdminTests : LoggingTestBase
         Assert.Equal(expected: KeyManagementStatus.Success, actual: result.Status);
         AdminKeyEntry entry = Assert.Single(result.Keys);
         Assert.Equal(
-            expected: new AdminKeyEntry(KeyId: KeyId, Fingerprint: FINGERPRINT, KeyType: KEY_TYPE, Comment: "laptop"),
+            expected: new AdminKeyEntry(
+                KeyId: KeyId,
+                Fingerprint: FINGERPRINT,
+                KeyType: KEY_TYPE,
+                KeyData: KEY_DATA,
+                Comment: "laptop"
+            ),
             actual: entry
         );
     }
